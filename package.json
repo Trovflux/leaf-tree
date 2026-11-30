@@ -1,0 +1,14 @@
+{
+  "name": "leaf-tree",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bake": "node scripts/bake.mjs",
+    "test": "node --test test/*.test.mjs",
+    "e2e": "node test/e2e.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>The Leaf Tree</title>
+<meta name="description" content="A tree that grows one leaf at a time. $1 gets you a leaf with your name on it, for good.">
+<meta property="og:title" content="The Leaf Tree">
+<meta property="og:description" content="A tree that grows one leaf at a time. $1 gets you a leaf with your name on it, for good.">
+<meta property="og:type" content="website">
+<style>
+  :root { --bg2:#1d3a31; --ink:#eef5ef; --gold:#ffd86b; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:linear-gradient(#0d1a17,var(--bg2)); color:var(--ink); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; }
+  #top { position:fixed; top:0; left:0; right:0; padding:14px 16px; display:flex; flex-direction:column; gap:8px; pointer-events:none; }
+  #top > * { pointer-events:auto; }
+  h1 { margin:0; font-size:18px; letter-spacing:.5px; font-weight:600; }
+  #count { font-size:14px; opacity:.85; }
+  #bar { height:6px; background:rgba(255,255,255,.12); border-radius:3px; overflow:hidden; max-width:420px; }
+  #fill { height:100%; width:0; background:linear-gradient(90deg,#6fd08c,var(--gold)); transition:width .6s; }
+  #search { max-width:420px; width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,.2); background:rgba(0,0,0,.35); color:var(--ink); font-size:16px; }
+  #card { position:fixed; left:12px; right:12px; bottom:12px; max-width:420px; background:rgba(10,20,17,.92); border:1px solid rgba(255,255,255,.18); border-radius:14px; padding:14px 16px; display:none; }
+  #card.show { display:block; }
+  #card .num { font-size:12px; opacity:.7; }
+  #card .name { font-size:18px; font-weight:600; margin:2px 0; }
+  #card .msg { opacity:.9; margin-bottom:10px; word-break:break-word; }
+  #card .badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:20px; margin-bottom:8px; background:rgba(255,216,107,.18); color:var(--gold); }
+  #card button { background:transparent; color:var(--ink); border:1px solid rgba(255,255,255,.3); border-radius:8px; padding:6px 10px; font-size:13px; margin-right:6px; cursor:pointer; }
+  #test { position:fixed; top:14px; right:14px; font-size:11px; opacity:.55; pointer-events:none; }
+  #buy { position:fixed; right:14px; bottom:14px; padding:12px 18px; border-radius:26px; border:0; background:linear-gradient(90deg,#6fd08c,var(--gold)); color:#10201c; font-weight:700; font-size:15px; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,.4); }
+  #modal { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; padding:12px; }
+  #modal.show { display:flex; }
+  #modal .box { background:#12231e; border:1px solid rgba(255,255,255,.18); border-radius:16px; padding:16px; width:100%; max-width:340px; max-height:96vh; overflow:auto; display:flex; flex-direction:column; gap:10px; }
+  #modal .box > * { flex-shrink:0; }
+  #modal h2 { margin:0; font-size:18px; }
+  #modal label { font-size:14px; }
+  #modal input[type=range] { width:100%; }
+  #modal input[type=text] { padding:9px 10px; border-radius:8px; border:1px solid rgba(255,255,255,.2); background:rgba(0,0,0,.3); color:var(--ink); font-size:16px; }
+  #pv { position:static; inset:auto; width:min(260px,34vh); height:min(260px,34vh); align-self:center; background:rgba(0,0,0,.35); border-radius:12px; touch-action:none; cursor:crosshair; }
+  #modal input[type=range] { accent-color:var(--gold); }
+  #sw { display:flex; flex-wrap:wrap; gap:6px; }
+  #sw button { width:26px; height:26px; border-radius:50%; border:2px solid transparent; cursor:pointer; padding:0; }
+  #sw button.on { border-color:#fff; }
+  #modal .row { display:flex; gap:8px; align-items:center; }
+  #modal .row button, #fillall { padding:9px 12px; border-radius:8px; border:1px solid rgba(255,255,255,.3); background:transparent; color:var(--ink); font-size:14px; cursor:pointer; }
+  #modal .row button.primary { background:var(--gold); color:#10201c; border:0; font-weight:700; flex:1; }
+  #modal .hint { font-size:12px; opacity:.65; }
+  #qtyNum { width:84px; padding:6px 8px; border-radius:8px; border:1px solid rgba(255,255,255,.2); background:rgba(0,0,0,.3); color:var(--ink); font-size:16px; }
+  #sr { font-size:12px; opacity:.75; min-height:14px; }
+  #zoom { position:fixed; right:14px; bottom:74px; display:flex; flex-direction:column; gap:6px; }
+  #zoom button { width:40px; height:40px; border-radius:50%; border:1px solid rgba(255,255,255,.25); background:rgba(10,20,17,.75); color:var(--ink); font-size:20px; line-height:1; cursor:pointer; }
+  body.card-open #buy, body.card-open #zoom { display:none; }   /* the leaf card needs the space on phones */
+  #toast { position:fixed; left:50%; top:132px; transform:translateX(-50%); width:max-content; max-width:min(92vw,420px); background:rgba(10,20,17,.96); border:1px solid rgba(255,255,255,.22); border-radius:12px; padding:11px 15px; font-size:14px; display:none; z-index:6; text-align:center; box-shadow:0 6px 24px rgba(0,0,0,.45); }
+  #toast.show { display:block; }
+  #toast button { margin-left:8px; background:transparent; color:var(--gold); border:1px solid rgba(255,255,255,.3); border-radius:8px; padding:4px 10px; font-size:13px; cursor:pointer; }
+  #err { color:#ff9a9a; font-size:13px; }
+  #err:empty { display:none; }
+  #go:disabled { opacity:.7; cursor:wait; }
+  #paybar { position:sticky; bottom:-16px; background:#12231e; padding:8px 0 6px; z-index:1; display:flex; flex-direction:column; gap:6px; }
+  #modal { z-index:10; }
+  body:has(#modal.show) #buy, body:has(#modal.show) #zoom { display:none; }
+  #card #hide { color:#ff9a9a; border-color:rgba(255,154,154,.5); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top">
+  <h1>The Leaf Tree</h1>
+  <div id="count"></div>
+  <div id="bar"><div id="fill"></div></div>
+  <input id="search" type="search" placeholder="Find a leaf by name…" autocomplete="off">
+  <div id="sr"></div>
+</div>
+<div id="test">TEST DATA</div>
+<button id="buy">＋ Add leaves</button>
+<div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Reset view">⤢</button></div>
+<div id="modal"><div class="box">
+  <h2>Add your leaves</h2>
+  <label>How many leaves? <input id="qtyNum" type="number" min="1" value="5" inputmode="numeric"> · <b id="cost">$5</b></label>
+  <input id="qty" type="range" min="1" max="100" value="5">
+  <div class="hint" id="qtyHint"></div>
+  <div class="hint">Your leaves grow together as a cluster. Tap or drag on the shape to paint them and make a tiny picture.</div>
+  <canvas id="pv" width="260" height="260"></canvas>
+  <div id="sw"></div>
+  <div class="row"><input type="color" id="pick" value="#e63946"><button id="fillall">Fill all</button><span style="font-size:13px;margin-left:auto">Brush</span><input type="range" id="bs" min="1" max="6" value="1" style="width:80px"></div>
+  <input type="text" id="nm" placeholder="Your name" maxlength="24">
+  <input type="text" id="ms" placeholder="A few words (optional)" maxlength="60">
+  <div id="paybar"><div id="err" role="alert"></div><div class="row"><button id="cancel">Cancel</button><button id="go" class="primary">Pay</button></div></div>
+  <div class="hint" id="payHint"></div>
+</div></div>
+<div id="toast" role="status"></div>
+<div id="card">
+  <div class="num"></div>
+  <div class="badge" style="display:none"></div>
+  <div class="name"></div>
+  <div class="msg"></div>
+  <button id="copy">Copy link</button><button id="share" style="display:none">Share</button><button id="close">Close</button><button id="hide" style="display:none">Hide leaf</button>
+</div>
+
+<script>
+// ---------- Data ----------
+// On the real site the leaves come from the server (/api/leaves) and payment goes through Stripe.
+// Demo mode (opening this file straight from your computer, or adding ?demo to the address) uses made-up
+// leaves and takes no payment.
+const DEMO = location.protocol === 'file:' || /[?&]demo\b/.test(location.search);
+const TOTAL = 1000;
+const FOUNDERS = 50;
+const palette = ['#e63946','#f4a261','#e9c46a','#2a9d8f','#8ecae6','#b388eb','#ff7eb6','#90be6d','#f94144','#43aa8b','#577590','#f8961e'];
+let leaves = [], reservedSlots = new Set(), leavesVersion = 0, adminMode = false;
+function demoLeaves() {
+  const names = ['Sam','Mia','Jordan','Alex','Priya','Tom','Lena','Kai','Noor','Ben','Zoe','Omar','Ivy','Leo','Maya','Finn','Ada','Jack','Ruby','Theo'];
+  const msgs = ['First!','For my dog','Here for the vibes','Grow, tree, grow','Hi from Brisbane','Just a dollar well spent','Remember me?','Little leaf, big dreams'];
+  return Array.from({ length: 64 }, (_, i) => ({
+    n: i + 1, slot: i,
+    name: names[i % names.length] + (i >= names.length ? ' ' + (Math.floor(i / names.length) + 1) : ''),
+    msg: msgs[(i * 3) % msgs.length], color: palette[(i * 5) % palette.length],
+  }));
+}
+
+// ---------- The tree skeleton ----------
+// Built once, the same every time (seeded random). Trunk -> big limbs -> branches -> twigs (levels 0-6).
+// Levels 0-4 are always drawn, so the bare tree already looks like a tree.
+// Levels 5-6 are the fine twigs. They only appear when a leaf hangs on them (or beyond them).
+const WORLD = 1000, LEAF_R = 7, BARE_LEVELS = 4;
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = rng(23);
+const LEN = [300, 235, 158, 112, 82, 60, 44];
+const WIDTH = [30, 13, 8.5, 5.5, 3.6, 2.4, 1.7];
+const branches = [];
+function quadAt(B, t) { const u = 1 - t; return { x: u * u * B.x0 + 2 * u * t * B.cx + t * t * B.x1, y: u * u * B.y0 + 2 * u * t * B.cy + t * t * B.y1 }; }
+function heading(B, t) {   // direction the branch is travelling at point t (0 = straight up, + = rightwards)
+  const dx = 2 * (1 - t) * (B.cx - B.x0) + 2 * t * (B.x1 - B.cx), dy = 2 * (1 - t) * (B.cy - B.y0) + 2 * t * (B.y1 - B.cy);
+  return Math.atan2(dx, -dy);
+}
+// Like a real tree: each branch has a "leader" that carries on from its tip, plus side branches that
+// leave from points along its length, alternating left and right. The trunk throws out four big limbs
+// at different heights instead of fanning them all from one spot.
+function grow(x0, y0, theta, len, level, parent) {
+  theta = Math.max(-1.5, Math.min(1.5, theta));
+  const dx = Math.sin(theta) * len, dy = -Math.cos(theta) * len, x1 = x0 + dx, y1 = y0 + dy;
+  const bend = (R() - 0.5) * len * 0.3;
+  const cx = (x0 + x1) / 2 - dy / len * bend, cy = (y0 + y1) / 2 + dx / len * bend;
+  const id = branches.length, B = { id, x0, y0, x1, y1, cx, cy, level, parent };
+  branches.push(B);
+  if (level >= 6) return id;
+  const nl = LEN[level + 1];
+  grow(x1, y1, heading(B, 1) * 0.9 + (R() - 0.5) * 0.25, nl * (0.85 + R() * 0.15), level + 1, id);   // leader (0.9 = gentle pull toward the sky)
+  const sides = level === 0 ? 4 : 2;
+  for (let k = 0; k < sides; k++) {
+    const t = level === 0 ? 0.5 + 0.15 * k + (R() - 0.5) * 0.06 : 0.42 + R() * 0.4;
+    const sign = k % 2 ? 1 : -1;
+    const a = (level === 0 ? 1.0 : 0.55) + R() * 0.4;
+    const p = quadAt(B, t);
+    grow(p.x, p.y, (heading(B, t) + sign * a) * 0.95, nl * (level === 0 ? 0.75 + R() * 0.25 : 0.6 + R() * 0.25), level + 1, id);
+  }
+  return id;
+}
+grow(500, 1000, 0, LEN[0], 0, -1);
+
+// Leaf spots: on the fine twigs (levels 5 and 6), at each twig's tip and part-way along it (sticking out sideways).
+// Fill order = closest to the trunk first, so the tree fills in from the inside out.
+// Spots are kept at least MIN_GAP apart so leaves never pile on top of each other.
+const MIN_GAP = 14, STEM = 3.5;   // STEM = how far the leaf hangs out from its twig
+const cand = [];
+for (const B of branches) {
+  if (B.level < 5) continue;
+  for (const t of [1, 0.55]) {
+    const pt = quadAt(B, t), h = heading(B, t);
+    let ang = h - Math.PI / 2;   // heading is measured from straight up; this turns it into a normal canvas angle
+    if (t < 1) ang += (B.id % 2 ? 0.75 : -0.75);   // side leaves stick out to alternate sides
+    const ux = Math.cos(ang), uy = Math.sin(ang);
+    cand.push({ b: B.id, x: pt.x + ux * (LEAF_R + STEM), y: pt.y + uy * (LEAF_R + STEM), rot: ang });
+  }
+}
+cand.sort((a, b) => Math.hypot(a.x - 500, a.y - 640) - Math.hypot(b.x - 500, b.y - 640));
+const placed = [];
+for (const c of cand) { if (placed.every(q => Math.hypot(q.x - c.x, q.y - c.y) >= MIN_GAP)) placed.push(c); }
+const slots = placed.slice(0, TOTAL);
+if (slots.length < TOTAL) console.warn('Tree only has room for ' + slots.length + ' leaves');
+
+// ---------- Canvas / view ----------
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let W, H, dpr = Math.min(window.devicePixelRatio || 1, 2);
+const v = { x: 0, y: 0, s: 1 };                         // the current view: world -> screen is  screen = world * s + (x, y)
+const CB = { x0: -25, x1: 1040, y0: 90, y1: 1030 };     // the box the tree actually fills
+const fitView = { x: 0, y: 0, s: 1 };                   // the whole tree, centred
+let minS = 0.4, maxS = 14, userMoved = false;
+function computeFit() {
+  const bw = CB.x1 - CB.x0, bh = CB.y1 - CB.y0, top = 125;
+  fitView.s = Math.min(W / bw, (H - top) / bh);
+  fitView.x = (W - bw * fitView.s) / 2 - CB.x0 * fitView.s;
+  fitView.y = top + ((H - top) - bh * fitView.s) / 2 - CB.y0 * fitView.s;
+  minS = fitView.s * 0.8;
+}
+function resize() { W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; computeFit(); }
+resize(); Object.assign(v, fitView);
+addEventListener('resize', () => { resize(); if (!userMoved) Object.assign(v, fitView); clampView(); requestDraw(); });
+
+// ---------- Drawing ----------
+const byLevel = [[], [], [], [], [], [], []];
+for (const B of branches) {
+  byLevel[B.level].push(B);
+  const m = WIDTH[B.level] + 4;   // bounding box, used to skip branches that are off screen
+  B.bx0 = Math.min(B.x0, B.cx, B.x1) - m; B.bx1 = Math.max(B.x0, B.cx, B.x1) + m;
+  B.by0 = Math.min(B.y0, B.cy, B.y1) - m; B.by1 = Math.max(B.y0, B.cy, B.y1) + m;
+}
+const BARK = ['#4a3426', '#4f3829', '#583e2e', '#5f4533', '#6a4a36', '#6d4c37', '#6d4c37'];
+let aliveFor = -1; const alive = new Uint8Array(branches.length);
+function refreshAlive() {   // which fine twigs exist: any twig with a leaf on it, plus the branches leading to it
+  if (aliveFor === leavesVersion) return; aliveFor = leavesVersion; alive.fill(0);
+  for (let i = 0; i < leaves.length; i++) { let b = slots[leaves[i].slot].b; while (b !== -1 && !alive[b]) { alive[b] = 1; b = branches[b].parent; } }
+}
+function taper(B, w0, w1) {   // draw a branch that gets thinner along its length
+  const n = 8; let px = B.x0, py = B.y0;
+  for (let k = 1; k <= n; k++) {
+    const p = quadAt(B, k / n);
+    ctx.lineWidth = w0 + (w1 - w0) * ((k - 0.5) / n);
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(p.x, p.y); ctx.stroke(); px = p.x; py = p.y;
+  }
+}
+function drawTree() {
+  refreshAlive(); ctx.lineCap = 'round';
+  const vx0 = -v.x / v.s, vx1 = (W - v.x) / v.s, vy0 = -v.y / v.s, vy1 = (H - v.y) / v.s;
+  const seen = B => !(B.bx1 < vx0 || B.bx0 > vx1 || B.by1 < vy0 || B.by0 > vy1);
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(500, 1006, 230, 20, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = BARK[0]; ctx.lineWidth = 12;   // roots
+  for (const r of [[-80, 20], [80, 20], [-38, 28], [42, 26]]) { ctx.beginPath(); ctx.moveTo(500, 972); ctx.quadraticCurveTo(500 + r[0] * 0.45, 1000, 500 + r[0], 1000 + r[1]); ctx.stroke(); }
+  for (let lvl = 0; lvl <= 6; lvl++) {
+    ctx.strokeStyle = BARK[lvl];
+    for (const B of byLevel[lvl]) {
+      if (lvl > BARE_LEVELS && !alive[B.id]) continue;
+      if (!seen(B)) continue;
+      const w0 = lvl === 0 ? 44 : WIDTH[lvl], w1 = lvl === 0 ? 20 : lvl < 6 ? WIDTH[lvl + 1] * 0.95 : WIDTH[6] * 0.6;
+      if (lvl <= 3) taper(B, w0, w1);
+      else { ctx.lineWidth = (w0 + w1) / 2; ctx.beginPath(); ctx.moveTo(B.x0, B.y0); ctx.quadraticCurveTo(B.cx, B.cy, B.x1, B.y1); ctx.stroke(); }
+    }
+  }
+  ctx.strokeStyle = 'rgba(255,225,190,.10)';   // soft highlight along the big limbs
+  for (let lvl = 0; lvl <= 2; lvl++) for (const B of byLevel[lvl]) {
+    if (!seen(B)) continue;
+    const o = WIDTH[lvl] * 0.15; ctx.lineWidth = WIDTH[lvl] * 0.3;
+    ctx.beginPath(); ctx.moveTo(B.x0 - o, B.y0); ctx.quadraticCurveTo(B.cx - o, B.cy, B.x1 - o, B.y1); ctx.stroke();
+  }
+}
+
+const MILESTONES = [100, 250, 500, 750, 1000];   // one-off special leaves
+function lerp(a, b, t) { return a + (b - a) * t; }
+function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+function drawLeaf(L, sel) {
+  const p = slots[L.slot], s = v.s;
+  const sx = p.x * s + v.x, sy = p.y * s + v.y;
+  if (sx < -40 || sy < -40 || sx > W + 40 || sy > H + 40) return;
+  const founder = L.n <= FOUNDERS, tier2 = !founder && L.n <= 200, milestone = MILESTONES.includes(L.n), glow = 14 * dpr;
+  const t = clamp01((s - 1.2) / 1.2);   // 0 = round dot (zoomed out) ... 1 = full leaf shape (zoomed in); blends smoothly in between
+  {  // stem: runs from the exact spot on the twig out to the leaf, at every zoom level so leaves never look loose
+    const ux = Math.cos(p.rot), uy = Math.sin(p.rot);
+    ctx.save(); ctx.shadowBlur = 0; ctx.lineCap = 'round';
+    ctx.strokeStyle = tier2 ? '#ffd86b' : '#a88563'; ctx.lineWidth = Math.max(tier2 ? 1.1 : 1, 1.4 / s);
+    ctx.beginPath(); ctx.moveTo(p.x - ux * (LEAF_R + STEM), p.y - uy * (LEAF_R + STEM)); ctx.lineTo(p.x - ux * LEAF_R * 0.6, p.y - uy * LEAF_R * 0.6); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.save();
+  if (founder || milestone) { ctx.shadowColor = milestone ? '#ffffff' : '#fff0a8'; ctx.shadowBlur = glow; }
+  ctx.fillStyle = L.color;
+  if (t < 1) {
+    // dot -> leaf: a round dot gently stretches and turns into the leaf as you zoom in
+    const big = founder || milestone ? lerp(1.27, 1, t) : 1;
+    ctx.translate(p.x, p.y); ctx.rotate(p.rot * t);
+    ctx.beginPath(); ctx.ellipse(0, 0, lerp(0.75, 1, t) * LEAF_R * big, lerp(0.75, 0.5, t) * LEAF_R * big, 0, 0, 7); ctx.fill();
+  } else {
+    ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+    ctx.beginPath(); ctx.moveTo(-LEAF_R, 0);
+    ctx.quadraticCurveTo(0, -LEAF_R * 0.95, LEAF_R, 0);
+    ctx.quadraticCurveTo(0, LEAF_R * 0.95, -LEAF_R, 0); ctx.fill();
+    const va = clamp01((s - 2.6) / 1.4);   // veins fade in
+    if (va > 0) {
+      ctx.shadowBlur = 0; ctx.globalAlpha = va; ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 0.5;
+      ctx.beginPath(); ctx.moveTo(-LEAF_R, 0); ctx.lineTo(LEAF_R * 0.85, 0); ctx.stroke();
+      for (let k = -2; k <= 2; k++) { if (!k) continue; ctx.beginPath(); ctx.moveTo(k * 2.2, 0); ctx.lineTo(k * 2.2 + 2, -2.6); ctx.moveTo(k * 2.2, 0); ctx.lineTo(k * 2.2 + 2, 2.6); ctx.stroke(); }
+    }
+  }
+  ctx.restore();
+  if (milestone) { ctx.save(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.2, 1.6 / s); ctx.beginPath(); ctx.arc(p.x, p.y, LEAF_R + 6, 0, 7); ctx.stroke(); ctx.restore(); }
+  if (sel) { ctx.save(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2 / s; ctx.beginPath(); ctx.arc(p.x, p.y, LEAF_R + 4, 0, 7); ctx.stroke(); ctx.restore(); }
+  const la = clamp01((s - 5.5) / 1.5);   // names fade in when you are close
+  if (la > 0) {
+    ctx.save(); ctx.globalAlpha = la * 0.85; ctx.fillStyle = '#fff'; ctx.font = '3.4px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(L.name.slice(0, 18), p.x, p.y + LEAF_R + 5); ctx.restore();
+  }
+}
+
+let selected = null;
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  ctx.setTransform(dpr * v.s, 0, 0, dpr * v.s, dpr * v.x, dpr * v.y);   // world coordinates from here on
+  drawTree();
+  for (const L of leaves) drawLeaf(L, selected && selected.n === L.n);
+}
+
+// ---------- Interaction ----------
+// One small view controller. Drag to pan (with a little glide when you let go), pinch or scroll to zoom
+// (eased, so it never jumps), double-tap to zoom in, + / - / reset buttons, and the keyboard.
+let drawQueued = false;
+function requestDraw() { if (!drawQueued) { drawQueued = true; requestAnimationFrame(() => { drawQueued = false; draw(); }); } }
+function clampS(s) { return Math.max(minS, Math.min(maxS, s)); }
+function clampView() {   // never let the tree be dragged completely out of sight
+  const m = 140;
+  v.x = Math.max(m - CB.x1 * v.s, Math.min(W - m - CB.x0 * v.s, v.x));
+  v.y = Math.max(m - CB.y1 * v.s, Math.min(H - m - CB.y0 * v.s, v.y));
+}
+let anc = null, raf = 0; const vel = { x: 0, y: 0 };
+function kick() { if (!raf) raf = requestAnimationFrame(tick); }
+// Ease the view until world point (wx, wy) sits at screen point (px, py) at zoom s. `done` runs when it arrives.
+function animateTo(wx, wy, px, py, s, done) { anc = { wx, wy, px, py, s: clampS(s), done }; userMoved = true; kick(); }
+function tick() {
+  raf = 0; let more = false;
+  if (Math.hypot(vel.x, vel.y) > 0.1) { v.x += vel.x; v.y += vel.y; vel.x *= 0.93; vel.y *= 0.93; more = true; } else { vel.x = vel.y = 0; }
+  if (anc) {
+    const ls = Math.log(v.s), lt = Math.log(anc.s);
+    const cx = anc.wx * v.s + v.x, cy = anc.wy * v.s + v.y;   // where the anchor point is on screen right now
+    if (Math.abs(lt - ls) < 0.003 && Math.hypot(anc.px - cx, anc.py - cy) < 0.5) {
+      v.s = anc.s; v.x = anc.px - anc.wx * v.s; v.y = anc.py - anc.wy * v.s;
+      const d = anc.done; anc = null; if (d) d();
+    } else {
+      const f = 0.2, ns = Math.exp(ls + (lt - ls) * f);   // zoom is eased in log space, so in and out feel the same
+      v.s = ns; v.x = cx + (anc.px - cx) * f - anc.wx * ns; v.y = cy + (anc.py - cy) * f - anc.wy * ns; more = true;
+    }
+  }
+  clampView(); draw(); if (more) kick();
+}
+function zoomAround(px, py, f) { const base = anc ? anc.s : v.s; animateTo((px - v.x) / v.s, (py - v.y) / v.s, px, py, base * f); }
+function resetView() {
+  const cx = (CB.x0 + CB.x1) / 2, cy = (CB.y0 + CB.y1) / 2;
+  animateTo(cx, cy, cx * fitView.s + fitView.x, cy * fitView.s + fitView.y, fitView.s); userMoved = false;
+}
+
+const ptrs = new Map(); let moved = 0, downT = 0, lastPinch = 1, lastMid = { x: 0, y: 0 }, lastTap = { t: 0, x: 0, y: 0 }, lastMove = { t: 0, dx: 0, dy: 0 };
+function pinchDist() { const a = [...ptrs.values()]; return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1; }
+function pinchMid() { const a = [...ptrs.values()]; return { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 }; }
+cv.addEventListener('pointerdown', e => {
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  anc = null; vel.x = vel.y = 0; userMoved = true;   // touching the screen stops any glide or zoom in progress
+  if (ptrs.size === 1) { moved = 0; downT = Date.now(); lastMove = { t: 0, dx: 0, dy: 0 }; }
+  if (ptrs.size === 2) { lastPinch = pinchDist(); lastMid = pinchMid(); }
+  cv.style.cursor = 'grabbing';
+});
+cv.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  if (ptrs.size === 1) {
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; v.x += dx; v.y += dy; moved += Math.abs(dx) + Math.abs(dy);
+    lastMove = { t: performance.now(), dx, dy };
+  }
+  p.x = e.clientX; p.y = e.clientY;
+  if (ptrs.size === 2) {   // pinch: zoom around the midpoint, and follow the midpoint as the fingers move
+    const d = pinchDist(), m = pinchMid(), wx = (lastMid.x - v.x) / v.s, wy = (lastMid.y - v.y) / v.s;
+    const ns = clampS(v.s * d / lastPinch); v.s = ns; v.x = m.x - wx * ns; v.y = m.y - wy * ns;
+    lastPinch = d; lastMid = m; moved += 10;
+  }
+  clampView(); requestDraw();
+});
+function end(e) {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId); cv.style.cursor = 'grab';
+  if (ptrs.size === 0) {
+    if (moved < 6 && Date.now() - downT < 400) tap(e.clientX, e.clientY);
+    else if (performance.now() - lastMove.t < 70) { vel.x = lastMove.dx; vel.y = lastMove.dy; kick(); }   // let go while moving: glide on
+  }
+}
+cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+  const k = e.ctrlKey ? 0.01 : 0.0018;   // pinching on a trackpad arrives as ctrl+wheel with small numbers
+  zoomAround(e.clientX, e.clientY, Math.exp(-dy * k));
+}, { passive: false });
+document.getElementById('zin').onclick = () => zoomAround(W / 2, H / 2, 1.8);
+document.getElementById('zout').onclick = () => zoomAround(W / 2, H / 2, 1 / 1.8);
+document.getElementById('zfit').onclick = resetView;
+addEventListener('keydown', e => {
+  if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || modal.classList.contains('show')) return;
+  const k = e.key;
+  if (k === '+' || k === '=') zoomAround(W / 2, H / 2, 1.6);
+  else if (k === '-' || k === '_') zoomAround(W / 2, H / 2, 1 / 1.6);
+  else if (k === '0') resetView();
+  else if (k === 'Escape') hideCard();
+  else if (k.startsWith('Arrow')) { vel.x += k === 'ArrowLeft' ? 14 : k === 'ArrowRight' ? -14 : 0; vel.y += k === 'ArrowUp' ? 14 : k === 'ArrowDown' ? -14 : 0; kick(); }
+});
+function tap(px, py) {
+  const now = Date.now();
+  if (now - lastTap.t < 320 && Math.hypot(px - lastTap.x, py - lastTap.y) < 30) {   // double tap / double click: zoom in right there
+    lastTap.t = 0; zoomAround(px, py, v.s > maxS * 0.6 ? 1 / 3 : 2.4); return;
+  }
+  lastTap = { t: now, x: px, y: py };
+  const wx = (px - v.x) / v.s, wy = (py - v.y) / v.s, reach = Math.max(LEAF_R + 2, 14 / v.s);
+  let best = null, bd = 1e9;
+  for (const L of leaves) { const q = slots[L.slot], d = Math.hypot(q.x - wx, q.y - wy); if (d < reach && d < bd) { bd = d; best = L; } }
+  if (best) select(best); else hideCard();
+}
+
+// ---------- Card, search, links ----------
+const card = document.getElementById('card');
+function select(L) {
+  selected = L;
+  card.querySelector('.num').textContent = 'Leaf #' + L.n + ' of ' + TOTAL;
+  const b = card.querySelector('.badge');
+  if (MILESTONES.includes(L.n)) { b.textContent = '⭐ Milestone leaf'; b.style.display = ''; }
+  else if (L.n <= FOUNDERS) { b.textContent = '✨ Founding leaf'; b.style.display = ''; }
+  else if (L.n <= 200) { b.textContent = '🥇 Gold stem'; b.style.display = ''; }
+  else b.style.display = 'none';
+  card.querySelector('.name').textContent = L.name;   // textContent on purpose: never trust names typed by strangers
+  card.querySelector('.msg').textContent = L.msg;
+  const hb = document.getElementById('hide'); hb.style.display = adminMode ? '' : 'none'; hb.textContent = L.hidden ? 'Unhide leaf' : 'Hide leaf';
+  document.getElementById('share').style.display = navigator.share ? '' : 'none';
+  card.classList.add('show'); document.body.classList.add('card-open');
+  history.replaceState(null, '', '#leaf=' + L.n);
+  draw();
+}
+function hideCard() { selected = null; card.classList.remove('show'); document.body.classList.remove('card-open'); history.replaceState(null, '', location.pathname); draw(); }
+document.getElementById('close').onclick = hideCard;
+document.getElementById('copy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(location.href); document.getElementById('copy').textContent = 'Copied!'; setTimeout(() => document.getElementById('copy').textContent = 'Copy link', 1200); };
+
+function focusLeaf(L, targetS = 7) {   // glide to a leaf, then open its card
+  const p = slots[L.slot];
+  animateTo(p.x, p.y, W / 2, H * 0.4, targetS, () => select(L));
+}
+const searchBox = document.getElementById('search'), sr = document.getElementById('sr');
+let matches = [], mi = -1, lastQ = '';
+searchBox.addEventListener('input', () => { lastQ = ''; sr.textContent = ''; });
+searchBox.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const q = searchBox.value.trim().toLowerCase(); if (!q) return;
+  if (q !== lastQ) { matches = leaves.filter(L => L.name.toLowerCase().includes(q)); mi = -1; lastQ = q; }
+  if (!matches.length) { sr.textContent = 'No leaf with that name yet'; return; }
+  mi = (mi + 1) % matches.length;
+  sr.textContent = matches.length === 1 ? '1 match' : 'Match ' + (mi + 1) + ' of ' + matches.length + ' · press Enter for the next';
+  focusLeaf(matches[mi]);
+  if (matchMedia('(pointer:coarse)').matches) searchBox.blur();   // on phones, put the keyboard away
+});
+
+// ---------- Progress ----------
+function updateProgress() {
+  document.getElementById('count').textContent = leaves.length + ' of ' + TOTAL.toLocaleString() + ' leaves · $1 each';
+  document.getElementById('fill').style.width = (leaves.length / TOTAL * 100) + '%';
+}
+updateProgress();
+
+// ---------- Buying leaves ----------
+// A bulk buyer gets a compact cluster: the next free spot, plus the free spots nearest to it.
+// They paint each leaf in the preview, which shows the cluster's real shape.
+const modal = document.getElementById('modal'), qty = document.getElementById('qty'), qtyNum = document.getElementById('qtyNum'), bs = document.getElementById('bs');
+// While the tree is still handing out its 50 glowing founding leaves, one purchase can take at most FOUNDER_CAP.
+// After that there is no limit (apart from how many leaves are left).
+const FOUNDER_CAP = 3;
+const err = document.getElementById('err'), goBtn = document.getElementById('go');
+const heldCount = () => leaves.length + reservedSlots.size;           // leaves on the tree plus spots held for people who are paying right now
+function maxQty() { const left = slots.length - heldCount(); return heldCount() < FOUNDERS ? Math.min(FOUNDER_CAP, left) : left; }
+function setGoLabel() { goBtn.textContent = DEMO ? 'Add to tree (demo)' : 'Pay $' + (+qtyNum.value || 1) + ' \u2192'; }
+function setQty(n) { n = Math.max(1, Math.min(maxQty(), Math.floor(+n) || 1)); qtyNum.value = n; qty.value = Math.min(n, +qty.max); refreshCluster(); }
+const pv = document.getElementById('pv'), pctx = pv.getContext('2d');
+let cluster = [], cols = [], pts = [], brush = '#e63946', painting = false;
+
+function freeCluster(count) {   // the server runs exactly this rule, so what you paint is where your leaves go
+  const used = new Set(leaves.map(L => L.slot)); reservedSlots.forEach(x => used.add(x));
+  let seed = 0; while (seed < slots.length && used.has(seed)) seed++;
+  if (seed >= slots.length) return [];
+  const s = slots[seed], free = [];
+  for (let i = 0; i < slots.length; i++) if (!used.has(i)) free.push(i);
+  const d = (i) => { const dx = slots[i].x - s.x, dy = slots[i].y - s.y; return Math.sqrt(dx * dx + dy * dy); };
+  free.sort((a, b) => d(a) - d(b));
+  return free.slice(0, count);
+}
+function refreshCluster() {
+  const n = +qtyNum.value;
+  document.getElementById('cost').textContent = '$' + n; setGoLabel();
+  cluster = freeCluster(n);
+  while (cols.length < cluster.length) cols.push('#6fd08c');
+  cols.length = cluster.length;
+  // fit the cluster into the preview box
+  const xs = cluster.map(i => slots[i].x), ys = cluster.map(i => slots[i].y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const w = Math.max(x1 - x0, 30), h = Math.max(y1 - y0, 30), pad = 30;
+  const k = Math.min((260 - pad * 2) / w, (260 - pad * 2) / h);
+  const ox = (260 - (x1 - x0) * k) / 2 - x0 * k, oy = (260 - (y1 - y0) * k) / 2 - y0 * k;
+  pts = cluster.map(i => ({ x: slots[i].x * k + ox, y: slots[i].y * k + oy, r: Math.min(16, Math.max(2.2, LEAF_R * k * 0.9)) }));
+  drawPreview();
+}
+function drawPreview() {
+  pctx.clearRect(0, 0, 260, 260);
+  pts.forEach((p, i) => { pctx.fillStyle = cols[i]; pctx.beginPath(); pctx.arc(p.x, p.y, p.r, 0, 7); pctx.fill(); pctx.strokeStyle = 'rgba(255,255,255,.25)'; pctx.lineWidth = 1; pctx.stroke(); });
+}
+function paintAt(e) {
+  const r = pv.getBoundingClientRect(), x = (e.clientX - r.left) * 260 / r.width, y = (e.clientY - r.top) * 260 / r.height;
+  const rad = (+bs.value - 1) * 9;   // brush 1 = just the leaf under your finger; bigger brushes paint everything nearby
+  let best = -1, bd = 1e9;
+  pts.forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - y); if (rad > 0) { if (d <= rad) cols[i] = brush; } else if (d < Math.max(p.r * 1.5, 7) && d < bd) { bd = d; best = i; } });
+  if (best >= 0) cols[best] = brush;
+  drawPreview();
+}
+pv.addEventListener('pointerdown', e => { painting = true; pv.setPointerCapture(e.pointerId); paintAt(e); });
+pv.addEventListener('pointermove', e => { if (painting) paintAt(e); });
+pv.addEventListener('pointerup', () => painting = false);
+pv.addEventListener('pointercancel', () => painting = false);
+
+const sw = document.getElementById('sw');
+palette.forEach(c => { const b = document.createElement('button'); b.style.background = c; b.onclick = () => setBrush(c); sw.appendChild(b); });
+function setBrush(c) { brush = c; document.getElementById('pick').value = c; [...sw.children].forEach(b => b.classList.toggle('on', b.style.background === hexToRgb(c))); }
+function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return 'rgb(' + (n >> 16) + ', ' + (n >> 8 & 255) + ', ' + (n & 255) + ')'; }
+document.getElementById('pick').addEventListener('input', e => setBrush(e.target.value));
+document.getElementById('fillall').onclick = () => { cols.fill(brush); drawPreview(); };
+qty.addEventListener('input', () => setQty(qty.value));
+qtyNum.addEventListener('change', () => setQty(qtyNum.value));
+
+document.getElementById('buy').onclick = () => {
+  if (slots.length - heldCount() <= 0) { alert('The tree is full!'); return; }
+  qty.max = Math.max(1, Math.min(100, maxQty())); qtyNum.max = maxQty();
+  document.getElementById('qtyHint').textContent = heldCount() < FOUNDERS
+    ? 'Founding leaves glow, so they are limited to ' + FOUNDER_CAP + ' per person. After the first ' + FOUNDERS + ' there is no limit.'
+    : 'Buy as many as you like. Type a number, or use the slider.';
+  document.getElementById('payHint').textContent = DEMO ? 'Demo only: no payment is taken.' : 'Secure payment by Stripe. Your leaves appear on the tree as soon as it is paid.';
+  err.textContent = ''; setBrush(brush); setQty(qtyNum.value); modal.classList.add('show');
+  if (!DEMO) loadLeaves(true).then(() => { if (modal.classList.contains('show')) { qty.max = Math.max(1, Math.min(100, maxQty())); qtyNum.max = maxQty(); setQty(qtyNum.value); } }).catch(() => {});   // make sure the preview matches the tree right now
+};
+document.getElementById('cancel').onclick = () => modal.classList.remove('show');
+document.getElementById('go').onclick = async () => {
+  const name = (document.getElementById('nm').value.trim() || 'Anonymous').slice(0, 24);
+  const msg = document.getElementById('ms').value.trim().slice(0, 60);
+  if (cluster.length > maxQty()) { setQty(maxQty()); return; }
+  if (DEMO) {
+    const next = leaves.length + 1, first = next;
+    cluster.forEach((slot, i) => leaves.push({ n: next + i, slot, name, msg, color: cols[i] }));
+    leavesVersion++; modal.classList.remove('show'); cols = []; updateProgress(); draw();
+    focusLeaf(leaves.find(L => L.n === first), 3.5);
+    return;
+  }
+  err.textContent = ''; goBtn.disabled = true; goBtn.textContent = 'Opening secure checkout…';
+  try {
+    const res = await fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ qty: cluster.length, colors: cols.slice(), slots: cluster.slice(), name, msg }) });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.url) { location.href = data.url; return; }          // off to Stripe
+    err.textContent = data.error || 'Something went wrong. Please try again.';
+    if (data.refresh) { await loadLeaves(true).catch(() => {}); qty.max = Math.max(1, Math.min(100, maxQty())); qtyNum.max = maxQty(); setQty(qtyNum.value); }
+  } catch (e) { err.textContent = 'Could not reach the server. Check your connection and try again.'; }
+  goBtn.disabled = false; setGoLabel();
+};
+// coming back with the browser Back button from Stripe's page: put the button back to normal
+addEventListener('pageshow', (e) => { if (e.persisted) { goBtn.disabled = false; setGoLabel(); if (!DEMO) loadLeaves(true).catch(() => {}); } });
+
+// ---------- Messages ----------
+let toastTimer = 0;
+function toast(msg, ms, action) {
+  const t = document.getElementById('toast'); clearTimeout(toastTimer);
+  t.textContent = msg;
+  if (action) { const b = document.createElement('button'); b.textContent = action.label; b.onclick = action.fn; t.appendChild(b); }
+  t.classList.add('show'); if (ms) toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+}
+const hideToast = () => document.getElementById('toast').classList.remove('show');
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+// ---------- Loading the real tree ----------
+async function loadLeaves(fresh) {
+  const r = await fetch('/api/leaves' + (fresh ? '?t=' + Date.now() : ''), { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const d = await r.json();
+  leaves = d.leaves; reservedSlots = new Set(d.reserved || []); leavesVersion++;
+  if (selected) selected = leaves.find(L => L.n === selected.n) || null;
+  updateProgress(); requestDraw();
+}
+setInterval(() => { if (!DEMO && !document.hidden && !modal.classList.contains('show') && !anc) loadLeaves(false).catch(() => {}); }, 20000);   // new leaves appear while you watch
+
+// ---------- Coming back from Stripe ----------
+async function afterPayment(id) {
+  history.replaceState(null, '', location.pathname);
+  toast('Thank you! Confirming your payment…', 0);
+  for (let i = 0; i < 40; i++) {
+    try {
+      const r = await fetch('/api/order?id=' + encodeURIComponent(id), { cache: 'no-store' });
+      const o = r.ok ? await r.json() : null;
+      if (o && o.status === 'paid') {
+        await loadLeaves(true);
+        const L = leaves.find(l => l.n === o.nStart);
+        toast(o.qty === 1 ? 'Your leaf is on the tree! 🌱' : 'Your ' + o.qty + ' leaves are on the tree! 🌱', 7000);
+        if (L) focusLeaf(L, o.qty > 1 ? 3.2 : 7);
+        return;
+      }
+      if (o && (o.status === 'canceled' || o.status === 'expired')) { toast('That checkout was cancelled, so you have not been charged.', 7000); return; }
+    } catch (e) { /* keep trying */ }
+    await sleep(1500);
+  }
+  toast('Your leaves are taking longer than usual. If you were charged they will appear within a few minutes.', 0, { label: 'Refresh', fn: () => location.reload() });
+}
+async function afterCancel(id) {
+  history.replaceState(null, '', location.pathname);
+  fetch('/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, action: 'cancel' }) }).catch(() => {});
+  toast('No problem. You have not been charged.', 5000);
+}
+
+// ---------- Hiding a leaf (only for you, the owner) ----------
+// Open the site with #admin on the end of the address once, type your ADMIN_KEY, then tap any leaf to hide or unhide it.
+let adminKey = ''; try { adminKey = sessionStorage.getItem('leafAdmin') || ''; } catch (e) {}
+function adminCall(body) { return fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey }, body: JSON.stringify(body) }); }
+async function setupAdmin() {
+  if (location.hash === '#admin') { adminKey = prompt('Admin key') || ''; history.replaceState(null, '', location.pathname + location.search); }
+  if (!adminKey) return;
+  try {
+    const r = await adminCall({ action: 'check' });
+    if (r.ok) { adminMode = true; try { sessionStorage.setItem('leafAdmin', adminKey); } catch (e) {} toast('Admin mode is on: tap a leaf to hide or unhide it', 4000);
+      adminCall({ action: 'problems' }).then(x => x.json()).then(d => {   // anything that needs a human, e.g. an order that has to be refunded
+        if (d.problems && d.problems.length) toast('\u26a0 ' + d.problems.length + ' order problem(s) need you. Latest: ' + (d.problems[0].what || 'check Stripe'), 0, { label: 'OK', fn: hideToast });
+      }).catch(() => {}); }
+    else { adminKey = ''; try { sessionStorage.removeItem('leafAdmin'); } catch (e) {} toast('That admin key did not work', 3000); }
+  } catch (e) { /* offline */ }
+}
+document.getElementById('hide').onclick = async () => {
+  if (!selected) return; const L = selected, hide = !L.hidden;
+  if (!confirm((hide ? 'Hide' : 'Unhide') + ' leaf #' + L.n + (hide ? ' (' + L.name + ')?' : '?'))) return;
+  const r = await adminCall({ action: hide ? 'hide' : 'unhide', n: L.n });
+  if (!r.ok) { toast('Could not do that (' + r.status + ')', 3000); return; }
+  await loadLeaves(true); const again = leaves.find(x => x.n === L.n); if (again) select(again);
+};
+document.getElementById('share').onclick = () => { navigator.share && navigator.share({ title: 'The Leaf Tree', text: 'Find my leaf on the Leaf Tree:', url: location.href }).catch(() => {}); };
+
+// ---------- Start ----------
+async function start() {
+  if (DEMO) { leaves = demoLeaves(); leavesVersion++; updateProgress(); draw(); }
+  else {
+    document.getElementById('test').style.display = 'none';
+    draw();
+    for (;;) {
+      try { await loadLeaves(true); hideToast(); break; }
+      catch (e) { toast('Could not load the tree. Trying again…', 0); await sleep(4000); }
+    }
+    setupAdmin();
+  }
+  const q = new URLSearchParams(location.search);
+  if (q.get('paid')) return afterPayment(q.get('paid'));
+  if (q.get('canceled')) afterCancel(q.get('canceled'));
+  const m = location.hash.match(/leaf=(\d+)/);
+  if (m) { const L = leaves.find(l => l.n === +m[1]); if (L) setTimeout(() => focusLeaf(L), 300); }
+}
+start();
+</script>
+</body>
+</html>
